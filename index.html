@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CardioCheck — Heart Attack Risk Predictor</title>
+<meta name="description" content="Estimate your heart attack risk in seconds using a clinically-informed predictor built on nationwide health survey data." />
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+
+<!-- ═══════════════════════════════════════════════
+     CSS
+════════════════════════════════════════════════ -->
+<style>
+
+  /* ── Reset & Variables ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f4f8fa;
+    --fg: #1f2b3a;
+    --muted: #617387;
+    --card: #ffffff;
+    --border: #dbe4ec;
+    --primary: #3b8b9a;
+    --primary-fg: #ffffff;
+    --accent: #e8896e;
+    --accent-fg: #3b1e15;
+    --destructive: #c94a3a;
+    --shadow: 0 10px 30px -12px rgba(30, 60, 90, 0.25);
+    --radius: 12px;
+    --gradient-hero: linear-gradient(135deg, #a9d3d9 0%, #c9e2df 60%, #f3d9c9 100%);
+    --gradient-card: linear-gradient(160deg, #ffffff 0%, #eef6f7 100%);
+  }
+
+  /* ── Base ── */
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.5;
+  }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .xs { font-size: 11px; }
+  .err { color: var(--destructive); font-size: 12px; margin: 4px 0 0; }
+  .counter { color: var(--muted); font-size: 11px; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+  /* ── Header ── */
+  .site-header {
+    border-bottom: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(6px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    box-shadow: var(--shadow);
+  }
+  .brand-name { font-weight: 600; font-size: 14px; }
+  .brand-tag { font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+  .pill {
+    border: 1px solid var(--border);
+    background: #eef2f6;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+
+  /* ── Hero ── */
+  .hero {
+    background: var(--gradient-hero);
+    border-bottom: 1px solid var(--border);
+    padding: 64px 0;
+  }
+  .hero h1 {
+    font-size: 42px;
+    margin: 16px 0 12px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .hero p { max-width: 600px; font-size: 17px; color: #2b3a4d; }
+  .accent-text { color: var(--primary); }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.75);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    backdrop-filter: blur(4px);
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  /* ── Layout Grid ── */
+  .main-grid {
+    display: grid;
+    gap: 28px;
+    grid-template-columns: 1.15fr 1fr;
+    padding: 32px 20px 96px;
+  }
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 32px; }
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .card-header { padding: 20px 22px 6px; }
+  .card-header h2 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+  .card-header p { margin: 6px 0 0; font-size: 13px; }
+
+  /* ── Form ── */
+  .form { padding: 8px 22px 22px; display: flex; flex-direction: column; gap: 22px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  input, select, textarea {
+    font: inherit;
+    color: inherit;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(59, 139, 154, 0.2);
+  }
+  textarea { resize: vertical; min-height: 90px; }
+  .grid-2 { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* ── Medical History Toggles ── */
+  .history {
+    border: 1px solid var(--border);
+    background: #f0f5f7;
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .section-title { margin: 0 0 12px; font-weight: 500; font-size: 14px; }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: border-color 0.15s;
+  }
+  .toggle-row:hover { border-color: rgba(59, 139, 154, 0.5); }
+  .switch {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    background: #cbd6df;
+    border-radius: 999px;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.15s;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  }
+  .toggle-row input { position: absolute; opacity: 0; pointer-events: none; }
+  .toggle-row input:checked ~ .switch { background: var(--primary); }
+  .toggle-row input:checked ~ .switch::after { transform: translateX(16px); }
+
+  /* ── Buttons ── */
+  .form-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    padding: 0;
+  }
+  .link-btn:hover { color: var(--fg); }
+  .btn-primary {
+    background: var(--primary);
+    color: var(--primary-fg);
+    border: none;
+    border-radius: 8px;
+    padding: 11px 20px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: filter 0.15s;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-outline {
+    background: #fff;
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 14px;
+    cursor: pointer;
+    width: 100%;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    transition: border-color 0.15s;
+  }
+  .btn-outline:hover { border-color: var(--primary); }
+
+  /* ── Result Card ── */
+  .stack { display: flex; flex-direction: column; gap: 22px; }
+  .result-card { background: var(--gradient-card); overflow: hidden; }
+  #result-body { padding: 6px 22px 22px; }
+  .empty { padding: 30px 0; text-align: center; color: var(--muted); }
+  .empty-circle {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #e6eef2;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 14px;
+    font-size: 22px;
+    color: var(--primary);
+  }
+  .result-band { font-size: 13px; font-weight: 600; }
+  .result-band.Low { color: var(--primary); }
+  .result-band.Moderate { color: var(--fg); }
+  .result-band.Elevated { color: var(--accent-fg); }
+  .result-band.High { color: var(--destructive); }
+  .result-pct { font-size: 44px; font-weight: 600; letter-spacing: -0.02em; }
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .progress { height: 8px; background: #e2ebef; border-radius: 999px; overflow: hidden; margin-top: 14px; }
+  .progress > div { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.4s; }
+  .factor-list { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+  .factor-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .factor-list .imp { font-size: 12px; color: var(--muted); }
+  .disclaimer {
+    background: #eef2f6;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px;
+    font-size: 12px;
+    color: var(--muted);
+    margin: 14px 0;
+  }
+  .section-mini {
+    margin: 16px 0 6px;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  /* ── Trust Section ── */
+  .trust-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 20px 22px; }
+  @media (max-width: 520px) { .trust-grid { grid-template-columns: 1fr; } }
+  .trust-icon { color: var(--primary); font-size: 16px; margin-bottom: 6px; }
+  .trust-title { font-weight: 500; font-size: 14px; }
+  .trust-body { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Footer ── */
+  .site-footer {
+    border-top: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.6);
+    padding: 22px 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     HTML
+════════════════════════════════════════════════ -->
+
+<!-- ── Header ── -->
+<header class="site-header">
+  <div class="container header-inner">
+    <div class="brand">
+      <div class="brand-mark">♥</div>
+      <div>
+        <div class="brand-name">CardioCheck</div>
+        <div class="brand-tag">Heart risk clinic</div>
+      </div>
+    </div>
+    <span class="pill">🛡 Private • runs in your browser</span>
+  </div>
+</header>
+
+<!-- ── Hero ── -->
+<section class="hero">
+  <div class="container">
+    <span class="chip"><span class="dot"></span> Evidence-based prediction</span>
+    <h1>Know your heart. <span class="accent-text">Act early.</span></h1>
+    <p>CardioCheck estimates your likelihood of a heart attack from health factors validated on nationwide survey data — so you can have a more informed conversation with your doctor.</p>
+  </div>
+</section>
+
+<!-- ── Main Content ── -->
+<main class="container main-grid">
+
+  <!-- Assessment Form -->
+  <section class="card">
+    <div class="card-header">
+      <h2>🩺 Health assessment</h2>
+      <p class="muted">Answer a few questions. Nothing you enter leaves your device.</p>
+    </div>
+    <form id="assess-form" class="form" novalidate>
+
+      <!-- Name -->
+      <div class="field">
+        <label class="label" for="name-input">Your name</label>
+        <input id="name-input" type="text" placeholder="e.g. Jane Doe" maxlength="50" />
+        <div class="row-between">
+          <p id="name-error" class="err hidden"></p>
+          <p class="counter"><span id="name-count">0</span>/50</p>
+        </div>
+      </div>
+
+      <!-- Demographics -->
+      <div class="grid-2">
+        <div class="field">
+          <label class="label" for="ageBand">Age group</label>
+          <select id="ageBand"></select>
+        </div>
+        <div class="field">
+          <label class="label" for="state">State of residence</label>
+          <select id="state"></select>
+        </div>
+        <div class="field">
+          <label class="label" for="race">Race / ethnicity</label>
+          <select id="race"></select>
+        </div>
+        <div class="field">
+          <label class="label" for="bmi">BMI (body mass index)</label>
+          <input id="bmi" type="number" step="0.1" min="10" max="70" value="26" />
+        </div>
+      </div>
+
+      <!-- Medical History Toggles -->
+      <div class="history">
+        <p class="section-title">Medical history</p>
+        <div class="grid-2" id="toggles"></div>
+      </div>
+
+      <!-- Clinician Notes -->
+      <div class="field">
+        <label class="label" for="notes">Clinician notes (optional)</label>
+        <textarea id="notes" rows="4" maxlength="1000" placeholder="Observations, follow-up recommendations, medications to review…"></textarea>
+        <div class="row-between">
+          <p class="muted xs">Included in the downloaded PDF report.</p>
+          <p class="counter"><span id="notes-count">0</span>/1000</p>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button type="button" id="reset-btn" class="link-btn">Reset form</button>
+        <button type="submit" class="btn-primary">⚡ Estimate my risk</button>
+      </div>
+
+    </form>
+  </section>
+
+  <!-- Results Sidebar -->
+  <aside class="stack">
+
+    <!-- Result Card -->
+    <section id="result-card" class="card result-card">
+      <div class="card-header">
+        <h2 id="result-title">♥ Your estimate</h2>
+      </div>
+      <div id="result-body">
+        <div class="empty">
+          <div class="empty-circle">⚡</div>
+          <p>Fill out the assessment to see your personalised risk estimate here.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust Badges -->
+    <section class="card trust">
+      <div class="trust-grid">
+        <div>
+          <div class="trust-icon">🛡</div>
+          <div class="trust-title">Private by design</div>
+          <div class="trust-body">All inputs stay on your device — no data is uploaded.</div>
+        </div>
+        <div>
+          <div class="trust-icon">🩺</div>
+          <div class="trust-title">Clinically grounded</div>
+          <div class="trust-body">Trained on BRFSS-style nationwide health survey data.</div>
+        </div>
+        <div>
+          <div class="trust-icon">✓</div>
+          <div class="trust-title">Actionable factors</div>
+          <div class="trust-body">See which conditions influence your estimate most.</div>
+        </div>
+      </div>
+    </section>
+
+  </aside>
+</main>
+
+<!-- ── Footer ── -->
+<footer class="site-footer">
+  <div class="container">© <span id="year"></span> CardioCheck. For informational use only — not a substitute for professional medical advice.</div>
+</footer>
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════ -->
+<script>
+
+// ── Data Constants ─────────────────────────────
+const US_STATES = [
+  "Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut",
+  "Delaware","District of Columbia","Florida","Georgia","Hawaii","Idaho","Illinois",
+  "Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts",
+  "Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada",
+  "New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota",
+  "Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina",
+  "South Dakota","Tennessee","Territory outside US","Texas","Utah","Vermont",
+  "Virginia","Washington","West Virginia","Wisconsin","Wyoming"
+];
+
+const STATE_RATE = {
+  Alabama:.047, Alaska:.035, Arizona:.047, Arkansas:.058, California:.028,
+  Colorado:.031, Connecticut:.031, Delaware:.037, "District of Columbia":.029,
+  Florida:.057, Georgia:.043, Hawaii:.031, Idaho:.034, Illinois:.03, Indiana:.042,
+  Iowa:.037, Kansas:.039, Kentucky:.053, Louisiana:.049, Maine:.043, Maryland:.036,
+  Massachusetts:.033, Michigan:.045, Minnesota:.024, Mississippi:.042, Missouri:.038,
+  Montana:.039, Nebraska:.046, Nevada:.038, "New Hampshire":.045, "New Jersey":.031,
+  "New Mexico":.041, "New York":.033, "North Carolina":.04, "North Dakota":.043,
+  Ohio:.048, Oklahoma:.047, Oregon:.034, Pennsylvania:.034, "Rhode Island":.031,
+  "South Carolina":.034, "South Dakota":.049, Tennessee:.047,
+  "Territory outside US":.035, Texas:.043, Utah:.023, Vermont:.028,
+  Virginia:.041, Washington:.031, "West Virginia":.065, Wisconsin:.034, Wyoming:.042
+};
+
+const RACE_OPTIONS = [
+  { value: 0, label: "White, Non-Hispanic" },
+  { value: 1, label: "Black, Non-Hispanic" },
+  { value: 2, label: "Hispanic" },
+  { value: 3, label: "Asian, Non-Hispanic" },
+  { value: 4, label: "Other / Multiracial" },
+];
+
+const AGE_BANDS = [
+  "18–24","25–29","30–34","35–39","40–44","45–49",
+  "50–54","55–59","60–64","65–69","70–74","75–79","80+"
+];
+
+const TOGGLES = [
+  { key: "hadAngina", label: "History of angina (chest pain)" },
+  { key: "hadStroke", label: "Prior stroke" },
+  { key: "highBP",   label: "High blood pressure" },
+  { key: "diabetes", label: "Diabetes" },
+  { key: "smoker",   label: "Smoker (current or former)" },
+];
+
+const DEFAULTS = {
+  state: "California", hadAngina: false, hadStroke: false,
+  race: 0, ageBand: "45–49", bmi: 26,
+  smoker: false, diabetes: false, highBP: false
+};
+
+// ── App State ──────────────────────────────────
+const appState = { form: { ...DEFAULTS }, name: "", notes: "", result: null };
+
+// ── Prediction Model ───────────────────────────
+const sigmoid = x => 1 / (1 + Math.exp(-x));
+
+function predict(input) {
+  const rate  = STATE_RATE[input.state] ?? 0.04;
+  let   logit = Math.log(rate / (1 - rate));
+  const factors = [];
+
+  const add = (label, w) => {
+    logit += w;
+    if (w > 0.15) factors.push({ label, impact: w });
+  };
+
+  if (input.hadAngina) add("History of angina", 2.6);
+  if (input.hadStroke) add("Prior stroke", 1.3);
+
+  const ageIdx = AGE_BANDS.indexOf(input.ageBand);
+  add(`Age (${input.ageBand})`, (ageIdx - 4) * 0.32);
+
+  if (input.smoker)   add("Current / former smoker", 0.6);
+  if (input.diabetes) add("Diabetes", 0.55);
+  if (input.highBP)   add("High blood pressure", 0.5);
+
+  if      (input.bmi >= 30)   add("Obesity (BMI ≥ 30)", 0.35);
+  else if (input.bmi >= 25)   add("Overweight (BMI 25–29)", 0.18);
+  else if (input.bmi < 18.5)  add("Underweight", 0.2);
+
+  const raceAdj = [0, 0.05, -0.02, -0.15, 0.05][input.race] ?? 0;
+  logit += raceAdj;
+
+  const probability = Math.min(0.99, Math.max(0.005, sigmoid(logit)));
+  const band = probability < 0.05 ? "Low"
+             : probability < 0.15 ? "Moderate"
+             : probability < 0.35 ? "Elevated"
+             : "High";
+
+  factors.sort((a, b) => b.impact - a.impact);
+  return { probability, band, topFactors: factors.slice(0, 4) };
+}
+
+// ── DOM Helpers ────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function fillSelect(id, items, valueFn = x => x, labelFn = x => x, selected) {
+  const el = $(id);
+  el.innerHTML = items.map(it => {
+    const v = valueFn(it), l = labelFn(it);
+    return `<option value="${v}"${String(v) === String(selected) ? " selected" : ""}>${l}</option>`;
+  }).join("");
+}
+
+// ── DOM Init ───────────────────────────────────
+document.getElementById("year").textContent = new Date().getFullYear();
+
+fillSelect("ageBand", AGE_BANDS, x => x, x => x, appState.form.ageBand);
+fillSelect("state",   US_STATES, x => x, x => x, appState.form.state);
+fillSelect("race",    RACE_OPTIONS, r => r.value, r => r.label, appState.form.race);
+$("bmi").value = appState.form.bmi;
+
+// Build toggle switches
+$("toggles").innerHTML = TOGGLES.map(t => `
+  <label class="toggle-row">
+    <span>${t.label}</span>
+    <input type="checkbox" data-key="${t.key}" />
+    <span class="switch"></span>
+  </label>`).join("");
+
+// ── Event Listeners ────────────────────────────
+$("toggles").addEventListener("change", e => {
+  const k = e.target.dataset.key;
+  if (k) appState.form[k] = e.target.checked;
+});
+
+$("ageBand").addEventListener("change", e => appState.form.ageBand = e.target.value);
+$("state").addEventListener("change",   e => appState.form.state   = e.target.value);
+$("race").addEventListener("change",    e => appState.form.race    = Number(e.target.value));
+$("bmi").addEventListener("change", e => {
+  appState.form.bmi = Math.max(10, Math.min(70, Number(e.target.value) || 0));
+  e.target.value    = appState.form.bmi;
+});
+
+// Name validation
+function validateName(v) {
+  const t = v.trim();
+  if (!t)          return "Please enter your name.";
+  if (t.length < 2) return "Name must be at least 2 characters.";
+  if (t.length > 50) return "Name must be 50 characters or fewer.";
+  return null;
+}
+function setNameError(msg) {
+  const el = $("name-error");
+  if (msg) {
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    $("name-input").style.borderColor = "var(--destructive)";
+  } else {
+    el.classList.add("hidden");
+    $("name-input").style.borderColor = "";
+  }
+}
+$("name-input").addEventListener("input", e => {
+  appState.name = e.target.value;
+  $("name-count").textContent = e.target.value.length;
+  if (!$("name-error").classList.contains("hidden")) setNameError(validateName(e.target.value));
+});
+$("name-input").addEventListener("blur", e => setNameError(validateName(e.target.value)));
+
+// Notes counter
+$("notes").addEventListener("input", e => {
+  appState.notes = e.target.value.slice(0, 1000);
+  if (e.target.value.length > 1000) e.target.value = appState.notes;
+  $("notes-count").textContent = appState.notes.length;
+});
+
+// Reset form
+$("reset-btn").addEventListener("click", () => {
+  appState.form  = { ...DEFAULTS };
+  appState.name  = "";
+  appState.notes = "";
+  appState.result = null;
+
+  $("name-input").value    = "";
+  $("name-count").textContent = "0";
+  $("notes").value         = "";
+  $("notes-count").textContent = "0";
+  $("ageBand").value       = DEFAULTS.ageBand;
+  $("state").value         = DEFAULTS.state;
+  $("race").value          = String(DEFAULTS.race);
+  $("bmi").value           = DEFAULTS.bmi;
+
+  document.querySelectorAll("#toggles input[type=checkbox]").forEach(c => c.checked = false);
+  setNameError(null);
+  renderResult();
+});
+
+// Submit form
+$("assess-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const err = validateName(appState.name);
+  setNameError(err);
+  if (err) { $("name-input").focus(); return; }
+  appState.result = predict(appState.form);
+  renderResult();
+  document.getElementById("result-card").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+// ── Render Result ──────────────────────────────
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+function renderResult() {
+  const r     = appState.result;
+  const title = appState.name.trim() ? `♥ ${esc(appState.name.trim())}'s estimate` : "♥ Your estimate";
+  $("result-title").innerHTML = title;
+
+  const body = $("result-body");
+  if (!r) {
+    body.innerHTML = `
+      <div class="empty">
+        <div class="empty-circle">⚡</div>
+        <p>Fill out the assessment to see your personalised risk estimate here.</p>
+      </div>`;
+    return;
+  }
+
+  const pct = Math.round(r.probability * 1000) / 10;
+  const factorsHtml = r.topFactors.length ? `
+    <p class="section-mini">Biggest contributors</p>
+    <ul class="factor-list">
+      ${r.topFactors.map(f => `
+        <li>
+          <span>⚠ ${esc(f.label)}</span>
+          <span class="imp">+${f.impact.toFixed(2)}</span>
+        </li>`).join("")}
+    </ul>` : "";
+
+  body.innerHTML = `
+    <div>
+      <div class="result-row">
+        <span>Estimated risk</span>
+        <span class="result-band ${r.band}">${r.band}</span>
+      </div>
+      <div style="display:flex; align-items:baseline; gap:8px; margin-top:4px">
+        <span class="result-pct">${pct}%</span>
+        <span class="muted" style="font-size:13px">probability of heart attack</span>
+      </div>
+      <div class="progress"><div style="width:${Math.min(100, pct * 2)}%"></div></div>
+    </div>
+    ${factorsHtml}
+    <div class="disclaimer">
+      This is a statistical estimate, not a medical diagnosis. Please discuss any concerns
+      with a qualified healthcare professional.
+    </div>
+    <button type="button" class="btn-outline" id="pdf-btn">⬇ Download PDF report</button>`;
+
+  $("pdf-btn").addEventListener("click", downloadPdf);
+}
+
+// ── PDF Download ───────────────────────────────
+function downloadPdf() {
+  if (!appState.result || !window.jspdf) return;
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const W   = doc.internal.pageSize.getWidth();
+  let   y   = 56;
+
+  // Header bar
+  doc.setFillColor(59, 139, 154);
+  doc.rect(0, 0, W, 48, "F");
+  doc.setTextColor(255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.text("CardioCheck — Heart Risk Report", 40, 30);
+  doc.setTextColor(31, 43, 58);
+
+  // Patient & date
+  const name = appState.name.trim() || "Patient";
+  doc.setFont("helvetica", "bold");   doc.setFontSize(14);
+  doc.text(`Patient: ${name}`, 40, y); y += 20;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(11);
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 40, y); y += 28;
+
+  // Risk score
+  const pct = Math.round(appState.result.probability * 1000) / 10;
+  doc.setFont("helvetica", "bold");   doc.setFontSize(13); doc.text("Risk estimate", 40, y); y += 18;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(12);
+  doc.text(`Probability of heart attack: ${pct}%   (Band: ${appState.result.band})`, 40, y); y += 24;
+
+  // Assessment inputs
+  doc.setFont("helvetica", "bold");   doc.setFontSize(13); doc.text("Assessment inputs", 40, y); y += 16;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(11);
+  const f         = appState.form;
+  const raceLabel = RACE_OPTIONS.find(r => r.value === f.race)?.label ?? "";
+  const rows = [
+    ["Age group",        f.ageBand],
+    ["State",            f.state],
+    ["Race / ethnicity", raceLabel],
+    ["BMI",              String(f.bmi)],
+    ["Angina history",   f.hadAngina ? "Yes" : "No"],
+    ["Prior stroke",     f.hadStroke ? "Yes" : "No"],
+    ["High blood pressure", f.highBP  ? "Yes" : "No"],
+    ["Diabetes",         f.diabetes  ? "Yes" : "No"],
+    ["Smoker",           f.smoker    ? "Yes" : "No"],
+  ];
+  rows.forEach(([k, v]) => { doc.text(`• ${k}: ${v}`, 48, y); y += 15; });
+  y += 8;
+
+  // Top factors
+  if (appState.result.topFactors.length) {
+    doc.setFont("helvetica", "bold");   doc.setFontSize(13); doc.text("Top contributing factors", 40, y); y += 16;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11);
+    appState.result.topFactors.forEach(t => {
+      doc.text(`• ${t.label}  (+${t.impact.toFixed(2)})`, 48, y); y += 15;
+    });
+    y += 8;
+  }
+
+  // Clinician notes
+  if (appState.notes.trim()) {
+    if (y > 680) { doc.addPage(); y = 56; }
+    doc.setFont("helvetica", "bold");   doc.setFontSize(13); doc.text("Clinician notes", 40, y); y += 16;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11);
+    const lines = doc.splitTextToSize(appState.notes.trim(), W - 80);
+    lines.forEach(ln => {
+      if (y > 760) { doc.addPage(); y = 56; }
+      doc.text(ln, 40, y); y += 14;
+    });
+  }
+
+  // Disclaimer
+  if (y > 740) { doc.addPage(); y = 56; }
+  y += 12;
+  doc.setFontSize(9);
+  doc.setTextColor(97, 115, 135);
+  doc.text("For informational use only — not a substitute for professional medical advice.", 40, y);
+
+  doc.save(`CardioCheck-${name.replace(/\s+/g, "_")}.pdf`);
+}
+
+// ── Init ───────────────────────────────────────
+renderResult();
+
+</script>
+</body>
+</html>

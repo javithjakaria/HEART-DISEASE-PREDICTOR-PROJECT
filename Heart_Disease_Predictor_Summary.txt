@@ -1,0 +1,101 @@
+HEART DISEASE (HEART ATTACK) PREDICTOR — PROJECT SUMMARY
+=============================================
+File: Heart_Disease_Predictor.ipynb
+Dataset: clean_heart_disease.csv
+
+OVERVIEW
+--------------------------------------
+This project predicts the likelihood of a person having had a heart attack
+based on health survey data (BRFSS-style dataset), covering demographics,
+lifestyle habits, and pre-existing medical conditions.
+
+1. DATA LOADING & INITIAL CHECKS
+--------------------------------------
+- Loaded the cleaned dataset with pandas
+- Checked for missing values with df.isnull().sum()
+- Checked dataset shape
+- Previewed all columns split across two grouped views for readability:
+  demographics/lifestyle group and medical-history group
+
+2. EXPLORATORY DATA ANALYSIS (EDA)
+--------------------------------------
+- Pie chart showing proportion of people with/without angina (had_angina)
+- Pie chart showing proportion of people with/without stroke (had_stroke)
+- Countplot of smoker status broken down by age category
+- Countplot of alcohol consumption broken down by age category
+
+3. FEATURE SELECTION
+--------------------------------------
+- Target (y): had_heart_attack
+- Dropped a large number of columns from the feature set (x), including:
+  sex, general_health, physical_activities, sleep_hours, had_asthma,
+  had_skin_cancer, had_copd, had_depressive_disorder, had_kidney_disease,
+  had_arthritis, had_diabetes, smoker_status, e_cigarette_usage,
+  age_category, bmi, alcohol_drinker, covid_tested_positive
+- Remaining features used for modeling: state, had_angina, had_stroke,
+  race_ethnicity_category (plus one-hot encoded versions via get_dummies,
+  primarily expanding the "state" column)
+
+4. TRAIN/TEST SPLIT & SCALING
+--------------------------------------
+- Applied pd.get_dummies() to encode remaining categorical data
+- Split data 70/30 (train/test), random_state=42
+- Applied StandardScaler to the features
+
+5. MODEL TRAINING (WITH CLASS IMBALANCE HANDLING — MY ADDITION)
+--------------------------------------
+- Trained a RandomForestClassifier with:
+    n_estimators=300
+    class_weight='balanced'
+    random_state=42
+- Using class_weight='balanced' was a deliberate fix for the heavy
+  class imbalance in had_heart_attack (very few "Yes" cases vs "No"),
+  so the model doesn't just default to predicting "No" for everyone
+- Evaluated train and test accuracy scores
+
+6. PREDICTION FUNCTION (MY ADDITION)
+--------------------------------------
+Built predict_heart_attack() function:
+- Takes a dictionary of a person's details (sex, health conditions, age
+  category, bmi, state, etc.) matching the original raw columns
+- Applies pd.get_dummies() and reindexes to match the training columns,
+  filling any missing dummy columns with 0
+- Scales the input using the same trained scaler
+- Predicts using the trained RandomForest model
+- Correctly interprets the inverted target encoding (0 = 'Yes' — had a
+  heart attack, 1 = 'No' — did not)
+- Prints a clear result with both the predicted label and the probability
+  breakdown for 'Yes' and 'No'
+- Includes an example prediction using a sample high-risk person profile
+
+7. FEATURE IMPORTANCE CHECK (MY ADDITION)
+--------------------------------------
+- Extracted and printed model.feature_importances_ to see which
+  features (e.g. specific states, angina, stroke, ethnicity) most
+  strongly influence the prediction
+
+8. CLASS DISTRIBUTION CHECK (MY ADDITION)
+--------------------------------------
+- Checked y.value_counts(normalize=True) to see the percentage split
+  between "Yes" and "No" outcomes
+- Also checked df['had_heart_attack'].value_counts().sort_index() to
+  confirm raw counts of each class
+- This was done specifically to diagnose why early predictions were
+  always leaning toward "No", confirming the dataset's class imbalance
+
+SUMMARY OF MY CHANGES / ADDITIONAL WORK
+--------------------------------------
+- Added EDA visualizations not in the base project: proportion pie charts
+  for angina and stroke, and age-vs-smoking/alcohol countplots
+- Deliberately trimmed the feature set down to a smaller, targeted group
+  of predictors (state, angina, stroke, ethnicity) rather than using
+  every raw column
+- Added class_weight='balanced' to the RandomForestClassifier to correct
+  for class imbalance after noticing predictions were biased toward "No"
+- Built a full predict_heart_attack() function so predictions can be made
+  for a new/hypothetical person using a simple dictionary of inputs,
+  correctly handling the inverted Yes/No target encoding
+- Added feature importance analysis to understand which factors most
+  influence the model's predictions
+- Added explicit class distribution checks to diagnose and confirm the
+  imbalance issue affecting prediction behavior
